@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Rotas</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: sans-serif; }
+    #topo { position: absolute; top: 0; left: 0; right: 0; height: 50px; padding: 0 10px; background: #222; color: #fff; display: flex; gap: 10px; align-items: center; z-index: 1000; }
+    #topo input { flex: 1; max-width: 320px; padding: 7px 10px; border: 0; border-radius: 4px; font-size: 14px; }
+    #mapa { position: absolute; top: 50px; left: 0; right: 0; bottom: 0; }
+    button { padding: 7px 14px; cursor: pointer; border: 0; border-radius: 4px; }
+    #resultado { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 6px; z-index: 1000; display: none; font-size: 15px; }
+    .leaflet-control-attribution { font-size: 10px; opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <div id="topo">
+    <input id="origem" type="text" placeholder="Partida (digite ou clique no mapa)">
+    <input id="destino" type="text" placeholder="Destino (digite ou clique no mapa)">
+    <button id="tracar">Traçar rota</button>
+    <button id="limpar">Limpar</button>
+  </div>
+  <div id="mapa"></div>
+  <div id="resultado"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const limites = L.latLngBounds([-85, -180], [85, 180]);
+
+    const mapa = L.map('mapa', {
+      attributionControl: true,
+      zoomControl: false,
+      minZoom: 3,
+      maxBounds: limites,
+      maxBoundsViscosity: 1.0
+    }).setView([-23.55, -46.63], 7);
+
+    mapa.attributionControl.setPrefix(false);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      noWrap: true,
+      bounds: limites,
+     attribution: 'Map data from <a href="https://www.openstreetmap.org" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+    }).addTo(mapa);
+
+    const camadaPontos = L.featureGroup().addTo(mapa);
+    const camadaRota = L.featureGroup().addTo(mapa);
+    const inputOrigem = document.getElementById('origem');
+    const inputDestino = document.getElementById('destino');
+    const resultado = document.getElementById('resultado');
+
+    let coordA = null, coordB = null;
+    let markerA = null, markerB = null;
+
+    function mostrar(texto) {
+      resultado.textContent = texto;
+      resultado.style.display = texto ? 'block' : 'none';
+    }
+
+    async function geocodificar(endereco) {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(endereco);
+      const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+      if (!resp.ok) throw new Error('Falha ao buscar o endereço');
+      const lista = await resp.json();
+      if (!lista.length) throw new Error('Endereço não encontrado: ' + endereco);
+      return { lat: parseFloat(lista[0].lat), lon: parseFloat(lista[0].lon) };
+    }
+
+    async function nomeDoLocal(lat, lon) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`;
+        const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+        const dado = await resp.json();
+        return dado.display_name || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      } catch (e) {
+        return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      }
+    }
+
+    function formatarTempo(segundos) {
+      const horas = Math.floor(segundos / 3600);
+      const minutos = Math.round((segundos % 3600) / 60);
+      if (horas === 0) return `${minutos} min`;
+      if (minutos === 0) return `${horas} h`;
+      return `${horas} h e ${minutos} min`;
+    }
+
+    inputOrigem.addEventListener('input', () => {
+      coordA = null;
+      if (markerA) { camadaPontos.removeLayer(markerA); markerA = null; }
+    });
+    inputDestino.addEventListener('input', () => {
+      coordB = null;
+      if (markerB) { camadaPontos.removeLayer(markerB); markerB = null; }
+    });
+
+    mapa.on('click', async e => {
+      const lat = e.latlng.lat, lon = e.latlng.lng;
+      const ocupadoA = coordA || inputOrigem.value.trim();
+      const ocupadoB = coordB || inputDestino.value.trim();
+
+      if (!ocupadoA) {
+        coordA = { lat, lon };
+        markerA = L.marker([lat, lon]).addTo(camadaPontos).bindPopup('Partida');
+        inputOrigem.value = 'Buscando endereço...';
+        inputOrigem.value = await nomeDoLocal(lat, lon);
+      } else if (!ocupadoB) {
+        coordB = { lat, lon };
+        markerB = L.marker([lat, lon]).addTo(camadaPontos).bindPopup('Destino');
+        inputDestino.value = 'Buscando endereço...';
+        inputDestino.value = await nomeDoLocal(lat, lon);
+        tracar();
+      }
+    });
+
+    async function tracar() {
+      const textoA = inputOrigem.value.trim();
+      const textoB = inputDestino.value.trim();
+      if (!textoA || !textoB) {
+        mostrar('Preencha a partida e o destino');
+        return;
+      }
+
+      mostrar('Calculando...');
+      camadaRota.clearLayers();
+
+      try {
+        const a = coordA || await geocodificar(textoA);
+        const b = coordB || await geocodificar(textoB);
+
+        if (markerA) camadaPontos.removeLayer(markerA);
+        if (markerB) camadaPontos.removeLayer(markerB);
+        markerA = L.marker([a.lat, a.lon]).addTo(camadaPontos).bindPopup('Partida');
+        markerB = L.marker([b.lat, b.lon]).addTo(camadaPontos).bindPopup('Destino');
+
+        const url = `/rota?origemLat=${a.lat}&origemLon=${a.lon}&destinoLat=${b.lat}&destinoLon=${b.lon}&modo=car`;
+        const resp = await fetch(url);
+        const texto = await resp.text();
+        if (!resp.ok) throw new Error(texto);
+        const dados = JSON.parse(texto);
+        if (!dados.routes || !dados.routes.length) throw new Error('Sem rota entre os pontos');
+
+        const rota = dados.routes[0];
+        L.geoJSON(rota.geometry, { style: { color: 'blue', weight: 5 } }).addTo(camadaRota);
+        mapa.fitBounds(L.featureGroup([camadaPontos, camadaRota]).getBounds(), { padding: [40, 40] });
+
+        mostrar(`Distância: ${(rota.distance / 1000).toFixed(1)} km | Tempo estimado: ${formatarTempo(rota.duration)}`);
+      } catch (err) {
+        mostrar(err.message || 'Erro ao calcular a rota');
+      }
+    }
+
+    document.getElementById('tracar').onclick = tracar;
+    [inputOrigem, inputDestino].forEach(i =>
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') tracar(); })
+    );
+
+    document.getElementById('limpar').onclick = () => {
+      camadaPontos.clearLayers();
+      camadaRota.clearLayers();
+      coordA = coordB = markerA = markerB = null;
+      inputOrigem.value = '';
+      inputDestino.value = '';
+      mostrar('');
+    };
+  </script>
+</body>
+</html>
