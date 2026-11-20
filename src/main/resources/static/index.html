@@ -9,24 +9,81 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: sans-serif; }
     #topo { position: absolute; top: 0; left: 0; right: 0; height: 50px; padding: 0 10px; background: #222; color: #fff; display: flex; gap: 10px; align-items: center; z-index: 1000; }
     #topo input { flex: 1; max-width: 320px; padding: 7px 10px; border: 0; border-radius: 4px; font-size: 14px; }
+    #direita { margin-left: auto; display: flex; gap: 10px; align-items: center; }
     #mapa { position: absolute; top: 50px; left: 0; right: 0; bottom: 0; }
     button { padding: 7px 14px; cursor: pointer; border: 0; border-radius: 4px; }
     #resultado { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 6px; z-index: 1000; display: none; font-size: 15px; }
-    .leaflet-control-attribution { font-size: 10px; opacity: 0.7; }
+    .leaflet-control-attribution { font-size: 12px; background: #fff; color: #000; }
   </style>
 </head>
 <body>
   <div id="topo">
-    <input id="origem" type="text" placeholder="Partida (digite ou clique no mapa)">
-    <input id="destino" type="text" placeholder="Destino (digite ou clique no mapa)">
-    <button id="tracar">Traçar rota</button>
-    <button id="limpar">Limpar</button>
+    <input id="origem" type="text">
+    <input id="destino" type="text">
+    <button id="tracar"></button>
+    <button id="limpar"></button>
+    <div id="direita">
+      <button id="idioma"></button>
+      <button id="login"></button>
+    </div>
   </div>
   <div id="mapa"></div>
   <div id="resultado"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    const textos = {
+      pt: {
+        origem: 'Partida (digite ou clique no mapa)',
+        destino: 'Destino (digite ou clique no mapa)',
+        tracar: 'Traçar rota',
+        limpar: 'Limpar',
+        login: 'Entrar',
+        loginIndisp: 'O login ainda não está disponível',
+        outroIdioma: 'EN',
+        partida: 'Partida',
+        destinoPopup: 'Destino',
+        buscando: 'Buscando endereço...',
+        preencha: 'Preencha a partida e o destino',
+        calculando: 'Calculando...',
+        falhaEndereco: 'Falha ao buscar o endereço',
+        naoEncontrado: 'Endereço não encontrado: ',
+        semRota: 'Sem rota entre os pontos',
+        erroRota: 'Erro ao calcular a rota',
+        distancia: 'Distância',
+        tempo: 'Tempo estimado',
+        h: 'h', e: 'e', min: 'min',
+        mapaDados: 'Dados do mapa de',
+        htmlLang: 'pt-BR'
+      },
+      en: {
+        origem: 'Start (type or click on the map)',
+        destino: 'Destination (type or click on the map)',
+        tracar: 'Get route',
+        limpar: 'Clear',
+        login: 'Log in',
+        loginIndisp: 'Login is not available yet',
+        outroIdioma: 'PT',
+        partida: 'Start',
+        destinoPopup: 'Destination',
+        buscando: 'Looking up address...',
+        preencha: 'Fill in the start and destination',
+        calculando: 'Calculating...',
+        falhaEndereco: 'Failed to look up the address',
+        naoEncontrado: 'Address not found: ',
+        semRota: 'No route between the points',
+        erroRota: 'Error calculating the route',
+        distancia: 'Distance',
+        tempo: 'Estimated time',
+        h: 'h', e: 'and', min: 'min',
+        mapaDados: 'Map data from',
+        htmlLang: 'en'
+      }
+    };
+
+    let idioma = localStorage.getItem('idioma') === 'en' ? 'en' : 'pt';
+    const t = chave => textos[idioma][chave];
+
     const limites = L.latLngBounds([-85, -180], [85, 180]);
 
     const mapa = L.map('mapa', {
@@ -41,8 +98,7 @@
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       noWrap: true,
-      bounds: limites,
-     attribution: 'Map data from <a href="https://www.openstreetmap.org" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+      bounds: limites
     }).addTo(mapa);
 
     const camadaPontos = L.featureGroup().addTo(mapa);
@@ -54,6 +110,35 @@
     let coordA = null, coordB = null;
     let markerA = null, markerB = null;
 
+    function atualizarCredito() {
+      mapa.attributionControl._attributions = {};
+      mapa.attributionControl.addAttribution(
+        t('mapaDados') + ' <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+      );
+    }
+
+    function aplicarIdioma() {
+      document.documentElement.lang = t('htmlLang');
+      inputOrigem.placeholder = t('origem');
+      inputDestino.placeholder = t('destino');
+      document.getElementById('tracar').textContent = t('tracar');
+      document.getElementById('limpar').textContent = t('limpar');
+      document.getElementById('login').textContent = t('login');
+      document.getElementById('idioma').textContent = t('outroIdioma');
+      if (markerA) markerA.setPopupContent(t('partida'));
+      if (markerB) markerB.setPopupContent(t('destinoPopup'));
+      atualizarCredito();
+    }
+
+    document.getElementById('idioma').onclick = () => {
+      idioma = idioma === 'pt' ? 'en' : 'pt';
+      localStorage.setItem('idioma', idioma);
+      mostrar('');
+      aplicarIdioma();
+    };
+
+    document.getElementById('login').onclick = () => mostrar(t('loginIndisp'));
+
     function mostrar(texto) {
       resultado.textContent = texto;
       resultado.style.display = texto ? 'block' : 'none';
@@ -61,17 +146,17 @@
 
     async function geocodificar(endereco) {
       const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(endereco);
-      const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
-      if (!resp.ok) throw new Error('Falha ao buscar o endereço');
+      const resp = await fetch(url, { headers: { 'Accept-Language': t('htmlLang') } });
+      if (!resp.ok) throw new Error(t('falhaEndereco'));
       const lista = await resp.json();
-      if (!lista.length) throw new Error('Endereço não encontrado: ' + endereco);
+      if (!lista.length) throw new Error(t('naoEncontrado') + endereco);
       return { lat: parseFloat(lista[0].lat), lon: parseFloat(lista[0].lon) };
     }
 
     async function nomeDoLocal(lat, lon) {
       try {
         const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`;
-        const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+        const resp = await fetch(url, { headers: { 'Accept-Language': t('htmlLang') } });
         const dado = await resp.json();
         return dado.display_name || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
       } catch (e) {
@@ -82,10 +167,11 @@
     function formatarTempo(segundos) {
       const horas = Math.floor(segundos / 3600);
       const minutos = Math.round((segundos % 3600) / 60);
-      if (horas === 0) return `${minutos} min`;
-      if (minutos === 0) return `${horas} h`;
-      return `${horas} h e ${minutos} min`;
+      if (horas === 0) return `${minutos} ${t('min')}`;
+      if (minutos === 0) return `${horas} ${t('h')}`;
+      return `${horas} ${t('h')} ${t('e')} ${minutos} ${t('min')}`;
     }
+
 
     inputOrigem.addEventListener('input', () => {
       coordA = null;
@@ -103,13 +189,13 @@
 
       if (!ocupadoA) {
         coordA = { lat, lon };
-        markerA = L.marker([lat, lon]).addTo(camadaPontos).bindPopup('Partida');
-        inputOrigem.value = 'Buscando endereço...';
+        markerA = L.marker([lat, lon]).addTo(camadaPontos).bindPopup(t('partida'));
+        inputOrigem.value = t('buscando');
         inputOrigem.value = await nomeDoLocal(lat, lon);
       } else if (!ocupadoB) {
         coordB = { lat, lon };
-        markerB = L.marker([lat, lon]).addTo(camadaPontos).bindPopup('Destino');
-        inputDestino.value = 'Buscando endereço...';
+        markerB = L.marker([lat, lon]).addTo(camadaPontos).bindPopup(t('destinoPopup'));
+        inputDestino.value = t('buscando');
         inputDestino.value = await nomeDoLocal(lat, lon);
         tracar();
       }
@@ -119,11 +205,11 @@
       const textoA = inputOrigem.value.trim();
       const textoB = inputDestino.value.trim();
       if (!textoA || !textoB) {
-        mostrar('Preencha a partida e o destino');
+        mostrar(t('preencha'));
         return;
       }
 
-      mostrar('Calculando...');
+      mostrar(t('calculando'));
       camadaRota.clearLayers();
 
       try {
@@ -132,23 +218,23 @@
 
         if (markerA) camadaPontos.removeLayer(markerA);
         if (markerB) camadaPontos.removeLayer(markerB);
-        markerA = L.marker([a.lat, a.lon]).addTo(camadaPontos).bindPopup('Partida');
-        markerB = L.marker([b.lat, b.lon]).addTo(camadaPontos).bindPopup('Destino');
+        markerA = L.marker([a.lat, a.lon]).addTo(camadaPontos).bindPopup(t('partida'));
+        markerB = L.marker([b.lat, b.lon]).addTo(camadaPontos).bindPopup(t('destinoPopup'));
 
         const url = `/rota?origemLat=${a.lat}&origemLon=${a.lon}&destinoLat=${b.lat}&destinoLon=${b.lon}&modo=car`;
         const resp = await fetch(url);
         const texto = await resp.text();
         if (!resp.ok) throw new Error(texto);
         const dados = JSON.parse(texto);
-        if (!dados.routes || !dados.routes.length) throw new Error('Sem rota entre os pontos');
+        if (!dados.routes || !dados.routes.length) throw new Error(t('semRota'));
 
         const rota = dados.routes[0];
         L.geoJSON(rota.geometry, { style: { color: 'blue', weight: 5 } }).addTo(camadaRota);
         mapa.fitBounds(L.featureGroup([camadaPontos, camadaRota]).getBounds(), { padding: [40, 40] });
 
-        mostrar(`Distância: ${(rota.distance / 1000).toFixed(1)} km | Tempo estimado: ${formatarTempo(rota.duration)}`);
+        mostrar(`${t('distancia')}: ${(rota.distance / 1000).toFixed(1)} km | ${t('tempo')}: ${formatarTempo(rota.duration)}`);
       } catch (err) {
-        mostrar(err.message || 'Erro ao calcular a rota');
+        mostrar(err.message || t('erroRota'));
       }
     }
 
@@ -165,6 +251,8 @@
       inputDestino.value = '';
       mostrar('');
     };
+
+    aplicarIdioma();
   </script>
 </body>
 </html>
