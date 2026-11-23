@@ -5,14 +5,26 @@
   <title>Rotas</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
+    :root {
+      --fundo: #222; --texto: #fff; --btn: #eee; --btn-texto: #000;
+      --campo: #fff; --campo-texto: #000; --borda: transparent;
+    }
+    body.claro {
+      --fundo: #f5f5f5; --texto: #222; --btn: #fff; --btn-texto: #000;
+      --campo: #fff; --campo-texto: #000; --borda: #ccc;
+    }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: sans-serif; }
-    #topo { position: absolute; top: 0; left: 0; right: 0; height: 50px; padding: 0 10px; background: #222; color: #fff; display: flex; gap: 10px; align-items: center; z-index: 1000; }
-    #topo input { flex: 1; max-width: 320px; padding: 7px 10px; border: 0; border-radius: 4px; font-size: 14px; }
+    #topo { position: absolute; top: 0; left: 0; right: 0; height: 50px; padding: 0 10px; background: var(--fundo); color: var(--texto); border-bottom: 1px solid var(--borda); display: flex; gap: 10px; align-items: center; z-index: 1000; }
+    #topo input { flex: 1; max-width: 320px; padding: 7px 10px; border: 1px solid var(--borda); border-radius: 4px; font-size: 14px; background: var(--campo); color: var(--campo-texto); }
     #direita { margin-left: auto; display: flex; gap: 10px; align-items: center; }
     #mapa { position: absolute; top: 50px; left: 0; right: 0; bottom: 0; }
-    button { padding: 7px 14px; cursor: pointer; border: 0; border-radius: 4px; }
-    #resultado { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 6px; z-index: 1000; display: none; font-size: 15px; }
+    button { padding: 7px 14px; cursor: pointer; border: 1px solid var(--borda); border-radius: 4px; background: var(--btn); color: var(--btn-texto); }
+    #resultado { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); padding: 10px 18px; border-radius: 6px; z-index: 1000; display: none; font-size: 15px; }
+    #painel { position: absolute; top: 56px; right: 10px; width: 260px; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 14px; z-index: 1001; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+    #painel h3 { margin: 0 0 10px; font-size: 16px; }
+    #painel label { display: block; font-size: 13px; margin: 10px 0 4px; }
+    #painel select { width: 100%; padding: 6px; border-radius: 4px; border: 1px solid var(--borda); background: var(--campo); color: var(--campo-texto); font-size: 14px; }
     .leaflet-control-attribution { font-size: 12px; background: #fff; color: #000; }
   </style>
 </head>
@@ -23,10 +35,25 @@
     <button id="tracar"></button>
     <button id="limpar"></button>
     <div id="direita">
-      <button id="idioma"></button>
+      <button id="config"></button>
       <button id="login"></button>
     </div>
   </div>
+
+  <div id="painel">
+    <h3 id="tituloConfig"></h3>
+    <label id="lblIdioma" for="selIdioma"></label>
+    <select id="selIdioma"></select>
+    <label id="lblTema" for="selTema"></label>
+    <select id="selTema"></select>
+    <label id="lblUnidade" for="selUnidade"></label>
+    <select id="selUnidade"></select>
+    <label id="lblCor" for="selCor"></label>
+    <select id="selCor"></select>
+    <label id="lblEspessura" for="selEspessura"></label>
+    <select id="selEspessura"></select>
+  </div>
+
   <div id="mapa"></div>
   <div id="resultado"></div>
 
@@ -40,7 +67,18 @@
         limpar: 'Limpar',
         login: 'Entrar',
         loginIndisp: 'O login ainda não está disponível',
-        outroIdioma: 'EN',
+        config: '⚙ Configurações',
+        tituloConfig: 'Configurações',
+        lblIdioma: 'Idioma',
+        lblTema: 'Tema da interface',
+        lblUnidade: 'Unidade de distância',
+        lblCor: 'Cor da rota',
+        lblEspessura: 'Espessura da rota',
+        pt: 'Português', en: 'English',
+        claro: 'Claro', escuro: 'Escuro',
+        km: 'Quilômetros (km)', mi: 'Milhas (mi)',
+        azul: 'Azul', vermelho: 'Vermelho', verde: 'Verde', roxo: 'Roxo', laranja: 'Laranja',
+        fina: 'Fina', media: 'Média', grossa: 'Grossa',
         partida: 'Partida',
         destinoPopup: 'Destino',
         buscando: 'Buscando endereço...',
@@ -61,9 +99,20 @@
         destino: 'Destination (type or click on the map)',
         tracar: 'Get route',
         limpar: 'Clear',
-        login: 'Log in',
+        login: 'Login',
         loginIndisp: 'Login is not available yet',
-        outroIdioma: 'PT',
+        config: '⚙ Settings',
+        tituloConfig: 'Settings',
+        lblIdioma: 'Language',
+        lblTema: 'Interface theme',
+        lblUnidade: 'Distance unit',
+        lblCor: 'Route color',
+        lblEspessura: 'Route thickness',
+        pt: 'Português', en: 'English',
+        claro: 'Light', escuro: 'Dark',
+        km: 'Kilometers (km)', mi: 'Miles (mi)',
+        azul: 'Blue', vermelho: 'Red', verde: 'Green', roxo: 'Purple', laranja: 'Orange',
+        fina: 'Thin', media: 'Medium', grossa: 'Thick',
         partida: 'Start',
         destinoPopup: 'Destination',
         buscando: 'Looking up address...',
@@ -81,8 +130,12 @@
       }
     };
 
+    const padrao = { tema: 'escuro', unidade: 'km', cor: 'blue', espessura: 5 };
+    let prefs = Object.assign({}, padrao, JSON.parse(localStorage.getItem('prefs') || '{}'));
     let idioma = localStorage.getItem('idioma') === 'en' ? 'en' : 'pt';
     const t = chave => textos[idioma][chave];
+
+    function salvarPrefs() { localStorage.setItem('prefs', JSON.stringify(prefs)); }
 
     const limites = L.latLngBounds([-85, -180], [85, 180]);
 
@@ -106,15 +159,60 @@
     const inputOrigem = document.getElementById('origem');
     const inputDestino = document.getElementById('destino');
     const resultado = document.getElementById('resultado');
+    const painel = document.getElementById('painel');
 
     let coordA = null, coordB = null;
     let markerA = null, markerB = null;
+    let ultimaRota = null;
 
     function atualizarCredito() {
       mapa.attributionControl._attributions = {};
       mapa.attributionControl.addAttribution(
         t('mapaDados') + ' <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
       );
+    }
+
+    function preencherSelect(id, opcoes, atual) {
+      const sel = document.getElementById(id);
+      sel.innerHTML = '';
+      opcoes.forEach(([valor, chave]) => {
+        const o = document.createElement('option');
+        o.value = valor;
+        o.textContent = t(chave);
+        if (String(valor) === String(atual)) o.selected = true;
+        sel.appendChild(o);
+      });
+    }
+
+    function montarPainel() {
+      document.getElementById('tituloConfig').textContent = t('tituloConfig');
+      document.getElementById('lblIdioma').textContent = t('lblIdioma');
+      document.getElementById('lblTema').textContent = t('lblTema');
+      document.getElementById('lblUnidade').textContent = t('lblUnidade');
+      document.getElementById('lblCor').textContent = t('lblCor');
+      document.getElementById('lblEspessura').textContent = t('lblEspessura');
+      preencherSelect('selIdioma', [['pt', 'pt'], ['en', 'en']], idioma);
+      preencherSelect('selTema', [['claro', 'claro'], ['escuro', 'escuro']], prefs.tema);
+      preencherSelect('selUnidade', [['km', 'km'], ['mi', 'mi']], prefs.unidade);
+      preencherSelect('selCor', [['blue', 'azul'], ['red', 'vermelho'], ['green', 'verde'], ['purple', 'roxo'], ['orange', 'laranja']], prefs.cor);
+      preencherSelect('selEspessura', [[3, 'fina'], [5, 'media'], [8, 'grossa']], prefs.espessura);
+    }
+
+    function aplicarTema() {
+      document.body.classList.toggle('claro', prefs.tema === 'claro');
+    }
+
+    function aplicarEstiloRota() {
+      camadaRota.setStyle({ color: prefs.cor, weight: Number(prefs.espessura) });
+    }
+
+    function exibirResultado() {
+      if (!ultimaRota) return;
+      const km = ultimaRota.distance / 1000;
+      const dist = prefs.unidade === 'mi'
+        ? `${(km * 0.621371).toFixed(1)} mi`
+        : `${km.toFixed(1)} km`;
+      mostrar(`${t('distancia')}: ${dist} | ${t('tempo')}: ${formatarTempo(ultimaRota.duration)}`);
     }
 
     function aplicarIdioma() {
@@ -124,17 +222,37 @@
       document.getElementById('tracar').textContent = t('tracar');
       document.getElementById('limpar').textContent = t('limpar');
       document.getElementById('login').textContent = t('login');
-      document.getElementById('idioma').textContent = t('outroIdioma');
+      document.getElementById('config').textContent = t('config');
       if (markerA) markerA.setPopupContent(t('partida'));
       if (markerB) markerB.setPopupContent(t('destinoPopup'));
       atualizarCredito();
+      montarPainel();
     }
 
-    document.getElementById('idioma').onclick = () => {
-      idioma = idioma === 'pt' ? 'en' : 'pt';
+    document.getElementById('config').onclick = e => {
+      e.stopPropagation();
+      painel.style.display = painel.style.display === 'block' ? 'none' : 'block';
+    };
+    painel.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => { painel.style.display = 'none'; });
+
+    document.getElementById('selIdioma').onchange = e => {
+      idioma = e.target.value === 'en' ? 'en' : 'pt';
       localStorage.setItem('idioma', idioma);
-      mostrar('');
       aplicarIdioma();
+      if (ultimaRota) exibirResultado(); else mostrar('');
+    };
+    document.getElementById('selTema').onchange = e => {
+      prefs.tema = e.target.value; salvarPrefs(); aplicarTema();
+    };
+    document.getElementById('selUnidade').onchange = e => {
+      prefs.unidade = e.target.value; salvarPrefs(); exibirResultado();
+    };
+    document.getElementById('selCor').onchange = e => {
+      prefs.cor = e.target.value; salvarPrefs(); aplicarEstiloRota();
+    };
+    document.getElementById('selEspessura').onchange = e => {
+      prefs.espessura = Number(e.target.value); salvarPrefs(); aplicarEstiloRota();
     };
 
     document.getElementById('login').onclick = () => mostrar(t('loginIndisp'));
@@ -171,7 +289,6 @@
       if (minutos === 0) return `${horas} ${t('h')}`;
       return `${horas} ${t('h')} ${t('e')} ${minutos} ${t('min')}`;
     }
-
 
     inputOrigem.addEventListener('input', () => {
       coordA = null;
@@ -211,6 +328,7 @@
 
       mostrar(t('calculando'));
       camadaRota.clearLayers();
+      ultimaRota = null;
 
       try {
         const a = coordA || await geocodificar(textoA);
@@ -229,10 +347,12 @@
         if (!dados.routes || !dados.routes.length) throw new Error(t('semRota'));
 
         const rota = dados.routes[0];
-        L.geoJSON(rota.geometry, { style: { color: 'blue', weight: 5 } }).addTo(camadaRota);
+        ultimaRota = rota;
+        L.geoJSON(rota.geometry).addTo(camadaRota);
+        aplicarEstiloRota();
         mapa.fitBounds(L.featureGroup([camadaPontos, camadaRota]).getBounds(), { padding: [40, 40] });
 
-        mostrar(`${t('distancia')}: ${(rota.distance / 1000).toFixed(1)} km | ${t('tempo')}: ${formatarTempo(rota.duration)}`);
+        exibirResultado();
       } catch (err) {
         mostrar(err.message || t('erroRota'));
       }
@@ -247,11 +367,13 @@
       camadaPontos.clearLayers();
       camadaRota.clearLayers();
       coordA = coordB = markerA = markerB = null;
+      ultimaRota = null;
       inputOrigem.value = '';
       inputDestino.value = '';
       mostrar('');
     };
 
+    aplicarTema();
     aplicarIdioma();
   </script>
 </body>
