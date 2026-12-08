@@ -1,1 +1,1 @@
-Este é um projeto de navegação que tem como objetivo calcular melhores rotas de viagem de forma simples e eficiente, a API utilizada é do OpenStreetMap e as ideias e referencias de funções são em sua maioria inspiradas no Google Maps.
+This is a navigation project designed to calculate the best travel routes in a simple and efficient manner; it utilizes the OpenStreetMap API, while the concepts and functional references are largely inspired by Google Maps.
